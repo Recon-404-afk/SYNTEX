@@ -1,0 +1,185 @@
+{% extends 'base.html' %}
+{% block title %}Performance Evaluation{% endblock %}
+{% block breadcrumb %}Performance{% endblock %}
+{% block body %}
+<header class="page-heading">
+    <div>
+        <h1>Performance evaluation</h1>
+        <p>Inspect how the scanners classify labeled fixtures and compare the static analysis engines.</p>
+    </div>
+    {% if reports %}
+    <a class="button secondary" href="{{ url_for('evaluation.export_results') }}">Download evaluation JSON <span aria-hidden="true">↓</span></a>
+    {% endif %}
+</header>
+
+{% if error %}
+<div class="notice notice-error" role="alert" tabindex="-1" data-focus><strong>Evaluation results</strong><p>{{ error }}</p></div>
+{% endif %}
+
+<section class="section" aria-labelledby="benchmark-suites">
+    <div class="section-heading"><div><h2 id="benchmark-suites">Benchmark suites</h2><p>Run a suite to refresh its saved results.</p></div></div>
+    <div class="suite-grid">
+        <article class="panel suite-card">
+            <div>
+                <span class="tag tag-static">SAST</span>
+                <h3>Static analysis benchmark</h3>
+                <p>Compare SYNTEX AST, Bandit, and merged findings across eight labeled Python fixtures.</p>
+            </div>
+            <form action="{{ url_for('evaluation.dashboard') }}" method="post" data-busy="Running the static analysis benchmark…">
+                <input type="hidden" name="token" value="{{ session.token }}">
+                <input type="hidden" name="suite" value="sast">
+                <button class="button primary" type="submit">Run SAST benchmark <span aria-hidden="true">→</span></button>
+                <p class="form-status" role="status"></p>
+            </form>
+        </article>
+        <article class="panel suite-card">
+            <div>
+                <span class="tag tag-active">Active DAST</span>
+                <h3>Local lab evaluation</h3>
+                <p>Evaluate four built-in cases. The SYNTEX testing lab must be running.</p>
+            </div>
+            <form action="{{ url_for('evaluation.dashboard') }}" method="post" data-busy="Running the local lab evaluation…">
+                <input type="hidden" name="token" value="{{ session.token }}">
+                <input type="hidden" name="suite" value="active_dast">
+                <button class="button secondary" type="submit">Run local lab evaluation <span aria-hidden="true">→</span></button>
+                <p class="form-status" role="status"></p>
+            </form>
+        </article>
+    </div>
+</section>
+
+{% set sast_reports = reports.get('sast', []) %}
+{% set active_report = reports.get('active_dast') %}
+{% set suites = sast_reports + ([active_report] if active_report else []) %}
+{% if not suites %}
+<div class="panel empty-state">
+    <h2>No evaluation results</h2>
+    <p>Run a benchmark to populate this workspace.</p>
+</div>
+{% endif %}
+
+{% if sast_reports %}
+<section class="section" aria-labelledby="sast-comparison">
+    <div class="section-heading">
+        <div><h2 id="sast-comparison">SAST Engine Comparison</h2><p>All engines ran against the same labeled Python fixtures.</p></div>
+    </div>
+    <div class="table-region panel" role="region" aria-labelledby="sast-comparison" tabindex="0">
+        <table class="comparison-table">
+            <thead>
+                <tr>
+                    <th scope="col">Engine</th><th scope="col">Passed / Total</th><th scope="col">TP / TN / FP / FN</th>
+                    <th scope="col">Accuracy</th><th scope="col">Precision</th><th scope="col">Recall</th>
+                    <th scope="col">F1</th><th scope="col">Extra findings</th><th scope="col">Errors</th><th scope="col">Time</th>
+                </tr>
+            </thead>
+            <tbody>
+            {% for report in sast_reports %}
+                {% set matrix = report.confusion_matrix %}
+                <tr>
+                    <th scope="row">{{ report.engine }}</th>
+                    <td>{{ report.passed_tests }} / {{ report.total_tests }}</td>
+                    <td>{{ matrix.true_positive }} / {{ matrix.true_negative }} / {{ matrix.false_positive }} / {{ matrix.false_negative }}</td>
+                    {% for key in ['accuracy', 'precision', 'recall', 'f1_score'] %}
+                    {% set value = report.metrics[key] %}
+                    <td>{{ value ~ '%' if value is not none else 'N/A' }}</td>
+                    {% endfor %}
+                    <td>{{ report.unexpected_findings }}</td><td>{{ report.errors }}</td><td>{{ (report.duration * 1000)|round(1) }} ms</td>
+                </tr>
+            {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</section>
+{% endif %}
+
+{% if suites %}
+<section class="section" aria-labelledby="benchmark-details">
+    <div class="section-heading">
+        <div><h2 id="benchmark-details">Benchmark details</h2><p>Open a result to inspect classifications and individual cases.</p></div>
+    </div>
+    <div class="disclosure-stack">
+    {% for report in suites %}
+        <details class="panel benchmark"{% if loop.first %} open{% endif %}>
+            <summary>
+                <span id="benchmark-{{ loop.index }}" class="disclosure-title">{{ report.engine }}</span>
+                <span class="tag">{{ report.completed_tests }} / {{ report.total_tests }} completed</span>
+            </summary>
+            <div class="disclosure-body">
+                <dl class="metric-grid benchmark-metrics">
+                    {% for key, value in report.metrics.items() %}
+                    <div class="panel metric">
+                        <dt>{{ key.replace('_', ' ')|title }}</dt>
+                        <dd>{{ value ~ '%' if value is not none else 'N/A' }}</dd>
+                    </div>
+                    {% endfor %}
+                </dl>
+                <dl class="review-counts" aria-label="Run totals">
+                    <div><dt>Passed</dt><dd>{{ report.passed_tests }}</dd></div>
+                    <div><dt>Failed</dt><dd>{{ report.failed_tests }}</dd></div>
+                    <div><dt>Errors</dt><dd>{{ report.errors }}</dd></div>
+                    <div><dt>Time</dt><dd>{{ (report.duration * 1000)|round(1) }} ms</dd></div>
+                </dl>
+
+                <h3 class="detail-heading" id="matrix-{{ loop.index }}">Confusion matrix</h3>
+                <div class="matrix-panel table-region" role="region" aria-labelledby="benchmark-{{ loop.index }} matrix-{{ loop.index }}" tabindex="0">
+                    <table class="confusion-matrix">
+                        <thead><tr><th scope="col">Actual / predicted</th><th scope="col">Detected</th><th scope="col">Not detected</th></tr></thead>
+                        <tbody>
+                            <tr><th scope="row">Positive</th>
+                                <td class="matrix-match"><strong>{{ report.confusion_matrix.true_positive }}</strong><span>True positive</span></td>
+                                <td class="matrix-error"><strong>{{ report.confusion_matrix.false_negative }}</strong><span>False negative</span></td>
+                            </tr>
+                            <tr><th scope="row">Negative</th>
+                                <td class="matrix-error"><strong>{{ report.confusion_matrix.false_positive }}</strong><span>False positive</span></td>
+                                <td class="matrix-match"><strong>{{ report.confusion_matrix.true_negative }}</strong><span>True negative</span></td>
+                            </tr>
+                        </tbody>
+                    </table>
+                </div>
+
+                <h3 class="detail-heading" id="test-results-{{ loop.index }}">Individual test results</h3>
+                <div class="table-region" role="region" aria-labelledby="benchmark-{{ loop.index }} test-results-{{ loop.index }}" tabindex="0">
+                    <table>
+                        <thead><tr><th scope="col">Test case</th><th scope="col">CWE / Line</th><th scope="col">Expected</th><th scope="col">Classification</th><th scope="col">Duration</th><th scope="col">Status</th></tr></thead>
+                        <tbody>
+                        {% for result in report.results %}
+                            <tr>
+                                <th scope="row">{{ result.test }}</th>
+                                {% if result.status == 'ERROR' %}
+                                <td colspan="4">{{ result.error }}</td>
+                                {% else %}
+                                <td>{{ result.cwe }}{% if result.line is defined %} / {{ result.line }}{% endif %}</td>
+                                <td>{{ 'Finding' if result.expected else 'No finding' }}</td>
+                                <td>{{ result.classification }}</td><td>{{ (result.duration * 1000)|round(1) }} ms</td>
+                                {% endif %}
+                                <td><span class="tag {{ 'status-pass' if result.status == 'PASS' else 'status-fail' }}">{{ result.status }}</span></td>
+                            </tr>
+                            {% if result.unexpected_findings %}
+                            <tr class="extra-findings"><td colspan="6"><strong>Unexpected findings</strong>
+                                <ul>{% for finding in result.unexpected_findings %}
+                                    <li>{{ finding.title }} · {{ finding.cwe or 'CWE unavailable' }}{% if finding.line is defined and finding.line != 'N/A' %} · line {{ finding.line }}{% endif %}</li>
+                                {% endfor %}</ul>
+                            </td></tr>
+                            {% endif %}
+                        {% endfor %}
+                        </tbody>
+                    </table>
+                </div>
+
+                <aside class="notice" aria-label="{{ report.engine }} scope">
+                    <strong>Evaluation scope</strong>
+                    <p>{{ report.limitations }}</p>
+                    {% if report.unexpected_findings is defined %}
+                    <p>A true positive matches the labeled finding. Findings in negative cases are false positives. Extra findings fail a case, and execution errors are excluded from metric denominators.</p>
+                    {% else %}
+                    <p>Saved legacy result. Run a new local lab evaluation to use the current scoring criteria.</p>
+                    {% endif %}
+                    <p>Last run <time datetime="{{ report.timestamp }}">{{ report.timestamp }}</time></p>
+                </aside>
+            </div>
+        </details>
+    {% endfor %}
+    </div>
+</section>
+{% endif %}
+{% endblock %}

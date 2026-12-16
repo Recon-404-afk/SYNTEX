@@ -1,0 +1,119 @@
+{% extends 'base.html' %}
+{% block title %}Scan #{{ row.id }}{% endblock %}
+{% block breadcrumb %}<a href="{{ url_for('home') }}">Dashboard</a> <span aria-hidden="true">/</span> Scan #{{ row.id }}{% endblock %}
+{% block body %}
+<header class="page-heading report-heading">
+    <div>
+        <a class="back-link" href="{{ url_for('home') }}"><span aria-hidden="true">←</span> Scan dashboard</a>
+        <h1>Scan report <span>#{{ row.id }}</span></h1>
+        <p class="report-target">{{ row.target }}</p>
+        <div class="heading-meta">
+            <span class="tag {% if row.kind == 'SAST' %}tag-static{% elif row.kind == 'ACTIVE_DAST' %}tag-active{% else %}tag-passive{% endif %}">{{ row.kind }}</span>
+            {% if row.created_at %}<time datetime="{{ row.created_at }}">{{ row.created_at[:10] }} UTC</time>{% endif %}
+        </div>
+    </div>
+    <div class="actions" aria-label="Report exports">
+        <a class="button secondary" href="{{ url_for('export', sid=row.id) }}">Export JSON</a>
+        <a class="button primary" href="{{ url_for('export_pdf', sid=row.id) }}">Download PDF <span aria-hidden="true">↓</span></a>
+    </div>
+</header>
+
+{% for message in get_flashed_messages(category_filter=['success']) %}
+<div class="notice notice-success" role="status" tabindex="-1" data-focus>{{ message }}</div>
+{% endfor %}
+
+<section class="section" aria-labelledby="severity-title">
+    <div class="section-heading"><div><h2 id="severity-title">Severity overview</h2><p>Automated findings grouped by scanner severity.</p></div></div>
+    <dl class="metric-grid severity-grid">
+        {% for risk in ['High', 'Medium', 'Low'] %}
+        <div class="panel metric severity-{{ risk|lower }}">
+            <dt>{{ risk }} severity</dt>
+            <dd>{{ findings|selectattr('risk', 'equalto', risk)|list|length }}</dd>
+        </div>
+        {% endfor %}
+    </dl>
+</section>
+
+<section class="section" aria-labelledby="findings-title">
+    <div class="section-heading">
+        <div><h2 id="findings-title">Findings</h2><p>Open a finding to see its evidence and update the review status.</p></div>
+    </div>
+    <dl class="review-counts" aria-label="Review status totals">
+        <div><dt>Total</dt><dd>{{ findings|length }}</dd></div>
+        <div><dt>Unreviewed</dt><dd>{{ findings|selectattr('status', 'equalto', 'Unreviewed')|list|length }}</dd></div>
+        <div><dt>Confirmed</dt><dd>{{ findings|selectattr('status', 'equalto', 'Confirmed')|list|length }}</dd></div>
+        <div><dt>False positive</dt><dd>{{ findings|selectattr('status', 'equalto', 'False positive')|list|length }}</dd></div>
+    </dl>
+    <div class="disclosure-stack">
+    {% for f in findings %}
+        {% set risk = f.risk or 'Unknown' %}
+        {% set review = f.status or 'Unreviewed' %}
+        <details class="panel finding" id="finding-{{ loop.index }}"{% if loop.first %} open{% endif %}>
+            <summary>
+                <span class="disclosure-title">{{ f.title or 'Finding' }}</span>
+                <span class="tag risk-{{ risk|lower }}">{{ risk }}</span>
+                <span class="tag review-{{ review|lower|replace(' ', '-') }}">{{ review }}</span>
+            </summary>
+            <div class="disclosure-body">
+                <dl class="metadata">
+                    <div><dt>Engine</dt><dd>{{ f.engine or 'SYNTEX' }}</dd></div>
+                    <div><dt>Confidence</dt><dd>{{ f.confidence or 'Not rated' }}</dd></div>
+                    <div><dt>CWE</dt><dd>
+                        {% if f.cwe is string and f.cwe.startswith('CWE-') %}
+                        <a href="https://cwe.mitre.org/data/definitions/{{ f.cwe|replace('CWE-', '') }}.html" target="_blank" rel="noopener noreferrer">{{ f.cwe }} <span aria-hidden="true">↗</span><span class="sr-only"> (opens in a new tab)</span></a>
+                        {% else %}Unavailable{% endif %}
+                    </dd></div>
+                    {% if f.line and f.line != 'N/A' %}<div><dt>Source line</dt><dd>{{ f.line }}</dd></div>{% endif %}
+                    {% if f.test_id %}<div><dt>Bandit test</dt><dd>{{ f.test_id }}</dd></div>{% endif %}
+                    {% if f.response_status is defined %}<div><dt>HTTP status</dt><dd>{{ f.response_status }}</dd></div>{% endif %}
+                </dl>
+
+                <div class="finding-content">
+                    <div class="evidence">
+                        <h3>Detection evidence</h3>
+                        <pre><code>{{ f.evidence or 'Evidence was not recorded for this scan.' }}</code></pre>
+                    </div>
+                    <div><h3>Potential impact</h3><p>{{ f.impact or 'Assess the finding in context to determine its impact.' }}</p></div>
+                    <div><h3>Recommended mitigation</h3><p>{{ f.fix or 'Review the finding and its context.' }}</p></div>
+                </div>
+
+                {% if f.engine_severities is mapping and 'SYNTEX AST' in f.engine_severities and 'Bandit' in f.engine_severities %}
+                <p class="supporting-text">Engine severities · SYNTEX AST {{ f.engine_severities['SYNTEX AST'] }} · Bandit {{ f.engine_severities['Bandit'] }}. The report uses the higher rating.</p>
+                {% endif %}
+                {% if f.bandit_cwe is string and f.bandit_cwe != f.cwe %}
+                <p class="supporting-text">Bandit alternative classification · {{ f.bandit_cwe }}</p>
+                {% endif %}
+                {% if f.reference is string and f.reference.startswith('https://') %}
+                <p><a href="{{ f.reference }}" target="_blank" rel="noopener noreferrer">Technical documentation <span aria-hidden="true">↗</span><span class="sr-only"> (opens in a new tab)</span></a></p>
+                {% endif %}
+
+                <form action="{{ url_for('report', sid=row.id) }}" method="post" class="review-form" data-busy="Saving review…">
+                    <input type="hidden" name="token" value="{{ session.token }}">
+                    <input type="hidden" name="index" value="{{ loop.index0 }}">
+                    <div>
+                        <label for="review-{{ loop.index }}">Review status<span class="sr-only"> for {{ f.title or 'finding' }}</span></label>
+                        <select id="review-{{ loop.index }}" name="status">
+                            {% for status in ['Unreviewed', 'Confirmed', 'False positive'] %}
+                            <option value="{{ status }}"{% if status == review %} selected{% endif %}>{{ status }}</option>
+                            {% endfor %}
+                        </select>
+                    </div>
+                    <button class="button secondary" type="submit">Save review</button>
+                    <p class="form-status" role="status"></p>
+                </form>
+            </div>
+        </details>
+    {% else %}
+        <div class="panel empty-state">
+            <h3>No findings reported</h3>
+            <p>The scanner found zero matches within the scope of this assessment.</p>
+        </div>
+    {% endfor %}
+    </div>
+</section>
+
+<aside class="notice" aria-label="Assessment scope">
+    <strong>Assessment scope</strong>
+    <p>{{ scope or 'Automated findings require manual review.' }}</p>
+</aside>
+{% endblock %}

@@ -1,0 +1,47 @@
+<!doctype html>
+<html lang="en">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>{% block title %}Dashboard{% endblock %} | SYNTEX</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+    <link rel="icon" type="image/png" href="{{ url_for('static', filename='favicon.png') }}">
+    <script src="{{ url_for('static', filename='app-ui.js') }}" defer></script>
+</head>
+<body>
+    <a class="skip-link" href="#main-content">Skip to content</a>
+    <div class="workspace">
+        <aside class="sidebar">
+            <a class="brand" href="{{ url_for('home') }}">
+                <span class="brand-mark" aria-hidden="true">S</span>
+                <span><strong>SYNTEX</strong><small>Security Workbench</small></span>
+            </a>
+            <nav class="nav-links" aria-label="Main navigation">
+                <a href="{{ url_for('home') }}"{% if request.endpoint == 'home' %} aria-current="page"{% endif %}>
+                    <span class="nav-icon" aria-hidden="true">▦</span> Dashboard
+                </a>
+                <a href="{{ url_for('evaluation.dashboard') }}"{% if request.endpoint == 'evaluation.dashboard' %} aria-current="page"{% endif %}>
+                    <span class="nav-icon" aria-hidden="true">≋</span> Performance
+                </a>
+                <a href="http://127.0.0.1:5001" target="_blank" rel="noopener noreferrer">
+                    <span class="nav-icon" aria-hidden="true">◇</span> Testing lab <span class="nav-external" aria-hidden="true">↗</span><span class="sr-only"> (opens in a new tab)</span>
+                </a>
+            </nav>
+            <div class="sidebar-note">
+                <span class="local-dot" aria-hidden="true"></span>
+                <div><strong>Local workspace</strong><span>Single-user academic lab</span></div>
+            </div>
+        </aside>
+        <div class="workspace-body">
+            <header class="topbar">
+                <span>{% block breadcrumb %}Dashboard{% endblock %}</span>
+                <span class="local-pill"><span class="local-dot" aria-hidden="true"></span> Local only</span>
+            </header>
+            <main id="main-content" tabindex="-1">
+                {% block body %}{% endblock %}
+            </main>
+            <footer>SYNTEX · SSDD academic project · Zain ul Abdeen</footer>
+        </div>
+    </div>
+</body>
+</html>

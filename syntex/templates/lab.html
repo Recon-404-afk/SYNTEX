@@ -1,0 +1,53 @@
+<!doctype html>
+<html lang="en">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Local Lab · SYNTEX</title>
+    <link rel="icon" href="{{ url_for('static', filename='favicon.png') }}">
+    <link rel="stylesheet" href="{{ url_for('static', filename='lab.css') }}">
+</head>
+<body>
+    <a class="skip-link" href="#main-content">Skip to content</a>
+    <header class="topbar">
+        <div class="shell topbar-inner">
+            <span class="brand">SYNTEX</span>
+            <nav aria-label="Main navigation">
+                <a href="http://127.0.0.1:5000/">Scan workspace</a>
+                <span aria-current="page">Local lab</span>
+            </nav>
+        </div>
+    </header>
+    <main class="shell" id="main-content" tabindex="-1">
+        <div class="intro">
+            <div class="scope">Local lab · 127.0.0.1:5001</div>
+            <h1>Security testing lab</h1>
+            <p>Compare how paired demo endpoints handle the same input. The lab uses fictional data and is restricted to your device.</p>
+        </div>
+
+        <div class="endpoint-grid">
+            <section class="panel" aria-labelledby="sql-heading">
+                <h2 id="sql-heading">SQL input handling</h2>
+                <p>Both fixtures look up the same demo record.</p>
+                <ul>
+                    <li><a href="{{ url_for('vulnerable_sql', id=1) }}">Open SQL fixture with unsafe input handling</a></li>
+                    <li><a href="{{ url_for('secure_sql', id=1) }}">Open parameterized SQL fixture</a></li>
+                </ul>
+            </section>
+            <section class="panel" aria-labelledby="reflection-heading">
+                <h2 id="reflection-heading">HTML output handling</h2>
+                <p>Both fixtures display the same sample text.</p>
+                <ul>
+                    <li><a href="{{ url_for('vulnerable_xss', q='hello') }}">Open raw HTML reflection fixture</a></li>
+                    <li><a href="{{ url_for('secure_xss', q='hello') }}">Open escaped HTML fixture</a></li>
+                </ul>
+            </section>
+        </div>
+
+        <aside class="note">
+            <h2>Using passive analysis</h2>
+            <p>The scan workspace inspects the lab homepage for security headers and cookie attributes. Review each observation in context.</p>
+        </aside>
+    </main>
+</body>
+</html>

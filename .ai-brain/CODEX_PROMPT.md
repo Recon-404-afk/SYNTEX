@@ -1,0 +1,12 @@
+# Master prompt — SYNTEX
+You are the implementation agent responsible for completing SYNTEX — Secure Code & Vulnerability Analyzer, a BS Cyber Security SSDD academic project. Work in the currently opened project repository, not a new unrelated project.
+
+Read AGENTS.md and all handover Markdown files first. Inspect actual files, git status, dependencies, database schema and existing tests. Reconcile reported status with the repository; preserve working features and user changes. Establish a baseline and then implement remaining requirements in priority order. Continue beyond planning: edit code, run safe local tests, diagnose failures and iterate until the definition of done is met or a concrete blocker requires my input.
+
+Project focus: Python source upload; AST and Bandit findings aggregation; passive HTTP header/cookie inspection; local SQL error and unsafe HTML reflection indicators; CWE, severity, confidence, evidence, mitigation, manual review; scan history; PDF/JSON exports; evaluation dashboard.
+Remaining priorities: Verify current integration; fix evaluation accounting for unexpected findings; add SAST benchmark and dashboard comparison; harden passive URL policy against SSRF before any network exposure; bound active responses and parameter count; update PDF scope and metadata; test exports; document and prepare GitHub.
+Security boundaries: Preserve existing scan modes SAST, DAST, ACTIVE_DAST. Limit uploads to 256 KiB and Python source; never execute uploaded code. Run Bandit without shell, with timeout. Active tests restricted to exact local lab endpoints on 127.0.0.1:5001; no redirects/proxies; inert probes only. Protect CSRF and escape output. Four-case results are not general accuracy. HTML reflection does not prove executable XSS. SQL error is an indicator. Passive checks are contextual. AST merge is heuristic. No arbitrary remote active scanning; local-only deployment.
+
+Use the existing UI style and architecture where practical. Do not fabricate results, silently weaken security, execute untrusted files, delete existing data, expose services publicly or push to GitHub without permission. Ask before destructive changes. If dependencies or hardware are missing, implement a safe fallback or clearly mark the capability unavailable; do not fake it.
+
+Finish with actual test commands/results, changed files, setup/run instructions, a short instructor demo script, known limitations and remaining blockers. Update PROJECT_STATUS.md and documentation. Keep working autonomously through safe reversible steps.

@@ -1,0 +1,124 @@
+{% extends 'base.html' %}
+{% block body %}
+<section class="hero" aria-labelledby="dashboard-title">
+    <div class="hero-copy">
+        <h1 id="dashboard-title">Security dashboard</h1>
+        <p>Scan Python source or inspect the local testing lab. Review findings and export your assessment from one workspace.</p>
+        <a class="button hero-button" href="#scan-modules">Start a scan <span aria-hidden="true">↓</span></a>
+    </div>
+    <a class="hero-stat" href="#scan-history">
+        <strong>{{ rows|length }}</strong>
+        <span>Saved {{ 'scan' if rows|length == 1 else 'scans' }}</span>
+        <span class="hero-stat-link">View history <span aria-hidden="true">↗</span></span>
+    </a>
+</section>
+
+{% if error %}
+<div class="notice notice-error" id="scan-error" role="alert" tabindex="-1" data-focus>
+    <strong>Scan unsuccessful</strong>
+    <p>{{ error }}</p>
+    {% if failed_kind == 'SAST' %}<a href="#python-source">Return to static scan</a>
+    {% elif failed_kind == 'DAST' %}<a href="#passive-target">Return to passive scan</a>
+    {% elif failed_kind == 'ACTIVE_DAST' %}<a href="#active-target">Return to active scan</a>{% endif %}
+</div>
+{% endif %}
+
+<section id="scan-modules" class="section" aria-labelledby="scan-modules-title">
+    <div class="section-heading">
+        <div><h2 id="scan-modules-title">Run an assessment</h2><p>Choose the scan that matches your input.</p></div>
+    </div>
+    <div class="scan-grid">
+        <article class="panel scan-card scan-card-static">
+            <div class="scan-card-head">
+                <span class="mode-icon static-icon" aria-hidden="true">&lt;/&gt;</span>
+                <span class="tag tag-static">SAST</span>
+            </div>
+            <h3>Static analysis</h3>
+            <p>Review Python source with SYNTEX AST and Bandit. Uploaded code is parsed without executing it.</p>
+            <form action="{{ url_for('home') }}" method="post" enctype="multipart/form-data" data-busy="Analyzing Python source…">
+                <input type="hidden" name="token" value="{{ session.token }}">
+                <input type="hidden" name="kind" value="SAST">
+                <label for="python-source">Python source file</label>
+                <input type="file" id="python-source" name="source" accept=".py" aria-describedby="source-limit" required>
+                <p id="source-limit" class="field-hint">One .py file, up to 256 KiB.</p>
+                <button type="submit" class="button primary">Run static scan <span aria-hidden="true">→</span></button>
+                <p class="form-status" role="status"></p>
+            </form>
+        </article>
+
+        <article class="panel scan-card scan-card-passive">
+            <div class="scan-card-head">
+                <span class="mode-icon passive-icon" aria-hidden="true">≋</span>
+                <span class="tag tag-passive">Passive DAST</span>
+            </div>
+            <h3>Passive analysis</h3>
+            <p>Inspect response headers and cookie attributes from the local lab homepage.</p>
+            <form action="{{ url_for('home') }}" method="post" data-busy="Inspecting response headers…">
+                <input type="hidden" name="token" value="{{ session.token }}">
+                <input type="hidden" name="kind" value="DAST">
+                <label for="passive-target">Local lab URL</label>
+                <input type="url" id="passive-target" name="target" value="{{ passive_target }}" aria-describedby="passive-hint" readonly>
+                <p id="passive-hint" class="field-hint">Fixed loopback target.</p>
+                <button type="submit" class="button secondary">Run passive scan <span aria-hidden="true">→</span></button>
+                <p class="form-status" role="status"></p>
+            </form>
+        </article>
+
+        <article class="panel scan-card scan-card-active">
+            <div class="scan-card-head">
+                <span class="mode-icon active-icon" aria-hidden="true">◇</span>
+                <span class="tag tag-active">Active DAST</span>
+            </div>
+            <h3>Active lab analysis</h3>
+            <p>Review SQL error and HTML reflection indicators on built-in local lab endpoints.</p>
+            <form action="{{ url_for('home') }}" method="post" data-busy="Checking the lab endpoint…">
+                <input type="hidden" name="token" value="{{ session.token }}">
+                <input type="hidden" name="kind" value="ACTIVE_DAST">
+                <label for="active-target">Local lab endpoint</label>
+                <input type="url" id="active-target" name="target" placeholder="http://127.0.0.1:5001/…" aria-describedby="active-hint" required>
+                <p id="active-hint" class="field-hint">Copy an endpoint URL from the <a href="http://127.0.0.1:5001" target="_blank" rel="noopener noreferrer">testing lab <span aria-hidden="true">↗</span><span class="sr-only"> (opens in a new tab)</span></a>.</p>
+                <button type="submit" class="button secondary">Run active scan <span aria-hidden="true">→</span></button>
+                <p class="form-status" role="status"></p>
+            </form>
+        </article>
+    </div>
+</section>
+
+<section class="section" aria-labelledby="scan-history">
+    <div class="section-heading">
+        <div><h2 id="scan-history">Scan history</h2><p>Open a saved assessment to review or export its findings.</p></div>
+    </div>
+    {% if rows %}
+    <div class="table-region panel" role="region" aria-labelledby="scan-history" tabindex="0">
+        <table>
+            <thead>
+                <tr><th scope="col">Scan ID</th><th scope="col">Analysis</th><th scope="col">Target</th><th scope="col">Report</th></tr>
+            </thead>
+            <tbody>
+                {% for row in rows %}
+                <tr>
+                    <th scope="row">#{{ row.id }}</th>
+                    <td>{% if row.kind == 'SAST' %}<span class="tag tag-static">SAST</span>
+                        {% elif row.kind == 'ACTIVE_DAST' %}<span class="tag tag-active">Active DAST</span>
+                        {% else %}<span class="tag tag-passive">Passive DAST</span>{% endif %}</td>
+                    <td class="target-cell">{{ row.target }}</td>
+                    <td><a href="{{ url_for('report', sid=row.id) }}" aria-label="View report for scan {{ row.id }}">View report <span aria-hidden="true">→</span></a></td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+    {% else %}
+    <div class="panel empty-state">
+        <h3>No saved scans</h3>
+        <p>Run an assessment to create your first report.</p>
+        <a href="#scan-modules">Choose a scan <span aria-hidden="true">↑</span></a>
+    </div>
+    {% endif %}
+</section>
+
+<aside class="notice" aria-label="Workspace scope">
+    <strong>Local lab scope</strong>
+    <p>Dynamic scans are limited to the SYNTEX lab. Review automated findings before treating them as confirmed issues. Only upload Python source you are authorized to assess.</p>
+</aside>
+{% endblock %}
