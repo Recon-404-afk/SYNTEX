@@ -112,10 +112,9 @@ SYNTEX is intended for educational and controlled local security testing.
 
 ## Author
 
-**Zain Ul Abdeen**  
-BS Cyber Security  
-Shifa Tameer-e-Millat University
-
+## Maintainer
+**RECON-404**
+Cybersecurity Research & Development
 ## Disclaimer
 
 This project was developed for academic and cybersecurity learning purposes.
