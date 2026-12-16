@@ -111,10 +111,8 @@ SYNTEX is intended for educational and controlled local security testing.
 - Live Active DAST functionality should be validated against the local lab before being presented as fully verified.
 
 ## Author
-
 ## Maintainer
 **RECON-404**
 Cybersecurity Research & Development
 ## Disclaimer
-
 This project was developed for academic and cybersecurity learning purposes.
