@@ -153,7 +153,7 @@ def build_pdf(row, findings):
 
         c.drawString(
             38, 33,
-            "Developed by Zain ul Abdeen"
+            "Developed by Recon-404"
         )
 
         c.drawRightString(
